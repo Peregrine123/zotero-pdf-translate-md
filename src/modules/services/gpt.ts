@@ -1,6 +1,21 @@
-import { getPref, getString, transformPromptWithContext } from "../../utils";
-import { TranslateService } from "./base";
-import { parseStreamChunk } from "./gptStreamParser";
+import { getPref } from "../../utils/prefs";
+import { getString } from "../../utils/locale";
+import {
+  extractTranslationBody,
+  formatTranslationPrompt,
+  frameTranslationRequest,
+  readPaperReference,
+} from "../../utils/llmPrompt";
+import {
+  deepSeekEndpoint,
+  getDeepSeekModel,
+  normalizeQuickEndpoint,
+} from "../../utils/quickApiConfig";
+import type { TranslateService } from "./base";
+import {
+  createGptStreamCollector,
+  parseGptNonStreamResult,
+} from "./gptStreamParser";
 
 type ID = "chatgpt" | "customgpt1" | "customgpt2" | "customgpt3" | "azuregpt";
 
@@ -34,37 +49,6 @@ function isResponsesApiEndpoint(url: string): boolean {
   return url.endsWith("/responses") || url.includes("/responses?");
 }
 
-/**
- * Parse non-streaming response for OpenAI Responses API
- * Response format: { output: [{ type: "message", content: [{ type: "output_text", text: "..." }] }] }
- */
-function parseResponsesApiNonStreamResponse(obj: any): string {
-  if (obj.output && Array.isArray(obj.output)) {
-    for (const item of obj.output) {
-      if (item.type === "message" && item.content) {
-        for (const content of item.content) {
-          if (content.type === "output_text") {
-            return content.text || "";
-          }
-        }
-      }
-    }
-  }
-  return "";
-}
-
-function parseNonStreamResponse(obj: any): string {
-  // Handle OpenAI format (choices array)
-  if (obj.choices && obj.choices[0]) {
-    return obj.choices[0].message.content || "";
-  }
-  // Handle Ollama native format (direct message)
-  else if (obj.message && obj.message.content) {
-    return obj.message.content;
-  }
-  return "";
-}
-
 const gptTranslate = async function (
   apiURL: string,
   model: string,
@@ -72,20 +56,26 @@ const gptTranslate = async function (
   prefix: string,
   data: Parameters<TranslateService["translate"]>[0],
   stream?: boolean,
+  isDeepSeek = false,
 ) {
-  function transformContent(
-    langFrom: string,
-    langTo: string,
-    sourceText: string,
-  ) {
-    return transformPromptWithContext(
-      `${prefix}.prompt`,
-      langFrom,
-      langTo,
-      sourceText,
-      data,
-    );
-  }
+  const prompt = formatTranslationPrompt(
+    `${prefix}.prompt`,
+    data.langfrom,
+    data.langto,
+    data.raw,
+  );
+  const reference = readPaperReference(data.itemId);
+  const frame = reference
+    ? frameTranslationRequest(
+        prompt,
+        reference,
+        Zotero.Utilities.randomString(10),
+      )
+    : null;
+  const messages = [
+    ...(frame ? [{ role: "system", content: frame.instructions }] : []),
+    { role: "user", content: frame?.input ?? prompt },
+  ];
 
   const streamMode = stream ?? true;
   const useResponsesApi = isResponsesApiEndpoint(apiURL);
@@ -93,132 +83,77 @@ const gptTranslate = async function (
   const refreshHandler = addon.api.getTemporaryRefreshHandler({ task: data });
 
   //It takes some time to translate, so set the text to "Translating" before the request
-  if (streamMode === false) {
+  if (!streamMode || frame) {
     data.result = getString("status-translating");
     refreshHandler();
   }
 
-  /**
-   * The requestObserver callback, under streaming mode
-   * @param xmlhttp
-   */
-  const streamCallback = (xmlhttp: XMLHttpRequest) => {
-    let preLength = 0;
-    let result = "";
-    let buffer = "";
-    let streamFinished = false;
+  const collector = streamMode
+    ? createGptStreamCollector(useResponsesApi)
+    : null;
 
-    const publishResult = () => {
-      const finalResult = result.replace(/^\n\n/, "");
-      if (data.result !== finalResult) {
-        data.result = finalResult;
-        refreshHandler();
-      }
-    };
-
-    xmlhttp.onprogress = (e: any) => {
-      if (streamFinished) {
-        preLength = e.target.response.length;
-        return;
-      }
-      // Only concatenate the new strings
-      const newResponse = e.target.response.slice(preLength);
-      const parsed = parseStreamChunk(buffer + newResponse, useResponsesApi);
-
-      buffer = parsed.buffer;
-      result += parsed.content;
-      streamFinished = parsed.finished;
-
-      // Clear timeouts caused by stream transfers
-      if (e.target.timeout) {
-        e.target.timeout = 0;
-      }
-
-      preLength = e.target.response.length;
-      publishResult();
-    };
-
-    xmlhttp.onloadend = () => {
-      if (xmlhttp.status !== 200) {
-        return;
-      }
-
-      if (!streamFinished && buffer.trim()) {
-        const parsed = parseStreamChunk(buffer, useResponsesApi, true);
-        buffer = parsed.buffer;
-        result += parsed.content;
-        streamFinished = parsed.finished;
-      }
-      publishResult();
-    };
-  };
-
-  /**
-   * The requestObserver callback, under non-streaming mode
-   * @param xmlhttp
-   */
-  const nonStreamCallback = (xmlhttp: XMLHttpRequest) => {
-    // Non-streaming logic: Handle the complete response at once
-    xmlhttp.onload = () => {
-      // console.debug("GPT response received");
-      try {
-        const responseObj = JSON.parse(xmlhttp.responseText);
-        const resultContent = useResponsesApi
-          ? parseResponsesApiNonStreamResponse(responseObj)
-          : parseNonStreamResponse(responseObj);
-        data.result = resultContent.replace(/^\n\n/, "");
-      } catch (error) {
-        // throw `Failed to parse response: ${error}`;
-        return;
-      }
-
-      // Trigger UI updates after receiving the full response
+  function publishResult(result: string) {
+    if (data.result !== result) {
+      data.result = result;
       refreshHandler();
-    };
-  };
+    }
+  }
 
   // Build request body based on API type
   const requestBody = useResponsesApi
     ? {
         model: model,
-        input: transformContent(data.langfrom, data.langto, data.raw),
+        input: frame ? messages : prompt,
         temperature: temperature,
         stream: streamMode,
         ...getCustomParams(prefix),
       }
     : {
         model: model,
-        messages: [
-          {
-            role: "user",
-            content: transformContent(data.langfrom, data.langto, data.raw),
-          },
-        ],
+        messages,
         temperature: temperature,
         stream: streamMode,
-        ...getCustomParams(prefix),
+        ...(isDeepSeek
+          ? { thinking: { type: "disabled" } }
+          : getCustomParams(prefix)),
       };
 
   const xhr = await Zotero.HTTP.request("POST", apiURL, {
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${data.secret}`,
-      "api-key": data.secret,
+      ...(data.secret && {
+        Authorization: `Bearer ${data.secret}`,
+        ...(!isDeepSeek && { "api-key": data.secret }),
+      }),
     },
     body: JSON.stringify(requestBody),
+    followRedirects: false,
+    logBodyLength: 0,
     responseType: "text",
-    requestObserver: (xmlhttp: XMLHttpRequest) => {
-      if (streamMode) {
-        streamCallback(xmlhttp);
-      } else {
-        nonStreamCallback(xmlhttp);
-      }
-    },
+    ...(collector && {
+      requestObserver: (xmlhttp: XMLHttpRequest) => {
+        xmlhttp.onprogress = () => {
+          if (xmlhttp.timeout) xmlhttp.timeout = 0;
+          const preview = collector.consume(xmlhttp.responseText);
+          if (preview && !frame) publishResult(preview);
+        };
+      },
+    }),
   });
   if (xhr?.status !== 200) {
-    throw `Request error: ${xhr?.status}`;
+    throw new Error(`Request error: ${xhr?.status}`);
   }
-  // data.result = xhr.response.choices[0].message.content.substr(2);
+  const output = collector
+    ? collector.finish(xhr.responseText)
+    : parseGptNonStreamResult(xhr.responseText, useResponsesApi);
+  if (!frame) {
+    publishResult(output);
+    return;
+  }
+  const body = extractTranslationBody(output, frame);
+  if (body === null)
+    throw new Error(getString("status-paper-context-boundary"));
+  publishResult(body);
 };
 
 function createGPTService(id: ID): TranslateService {
@@ -307,8 +242,18 @@ function createGPTService(id: ID): TranslateService {
         case "customgpt1":
         case "customgpt2":
         case "customgpt3": {
-          const apiURL = getPref(`${prefPrefix}.endPoint`) as string;
-          const model = getPref(`${prefPrefix}.model`) as string;
+          const configuredEndpoint = String(
+            getPref(`${prefPrefix}.endPoint`) || "",
+          );
+          const model = String(getPref(`${prefPrefix}.model`) || "").trim();
+          if (!model)
+            throw new Error(getString("status-provider-model-required"));
+          let apiURL: string;
+          try {
+            apiURL = normalizeQuickEndpoint(configuredEndpoint).href;
+          } catch {
+            throw new Error(getString("status-provider-endpoint-required"));
+          }
           const temperature = parseFloat(
             getPref(`${prefPrefix}.temperature`) as string,
           );
@@ -330,6 +275,8 @@ function createGPTService(id: ID): TranslateService {
     },
 
     config(settings) {
+      if (id === "customgpt1") return;
+
       const servicePrefix = id === "azuregpt" ? "azuregpt" : "chatgpt";
 
       settings
@@ -387,3 +334,36 @@ export const customGPT1 = createGPTService("customgpt1");
 export const customGPT2 = createGPTService("customgpt2");
 export const customGPT3 = createGPTService("customgpt3");
 export const azureGPT = createGPTService("azuregpt");
+
+export const DeepSeek: TranslateService = {
+  id: "deepseek",
+  type: "sentence",
+  helpUrl: "https://api-docs.deepseek.com/",
+  defaultSecret: "",
+  secretValidator(secret) {
+    const status = Boolean(secret.trim());
+    return {
+      secret,
+      status,
+      info: status ? "" : "The DeepSeek API key is not set.",
+    };
+  },
+  async translate(data) {
+    if (!data.secret?.trim())
+      throw new Error("The DeepSeek API key is not set.");
+    const temperature = Number.parseFloat(
+      String(getPref("deepSeek.temperature") ?? "1.0"),
+    );
+    await gptTranslate(
+      deepSeekEndpoint,
+      getDeepSeekModel(getPref("deepSeek.model")),
+      Number.isFinite(temperature) && temperature >= 0 && temperature <= 2
+        ? temperature
+        : 1,
+      "deepSeek",
+      data,
+      getPref("deepSeek.stream") as boolean,
+      true,
+    );
+  },
+};

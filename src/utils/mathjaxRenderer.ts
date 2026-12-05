@@ -8,14 +8,18 @@ import { AllPackages } from "mathjax-full/js/input/tex/AllPackages.js";
 const adaptor = liteAdaptor();
 RegisterHTMLHandler(adaptor);
 
-const UNSAFE_TEX_PACKAGES = new Set(["html"]);
+// Let malformed TeX fall back to the original text rather than an error SVG.
+const DISABLED_TEX_PACKAGES = new Set(["html", "noerrors", "noundefined"]);
 const SAFE_TEX_PACKAGES = AllPackages.filter(
-  (pkg) => !UNSAFE_TEX_PACKAGES.has(pkg),
+  (pkg) => !DISABLED_TEX_PACKAGES.has(pkg),
 );
 
 const tex = new TeX({
   packages: SAFE_TEX_PACKAGES,
   maxBuffer: 10 * 1024,
+  formatError: (_jax: unknown, error: Error) => {
+    throw error;
+  },
 });
 
 const svg = new SVG({
@@ -42,5 +46,10 @@ export function renderLatexWithMathJax(
   const node = doc.convert(latex, {
     display: options.displayMode,
   });
-  return sanitizeMathJaxOutput(adaptor.outerHTML(node));
+  // Gecko's privileged-document sanitizer may unwrap MathJax's custom
+  // <mjx-container>. Use standard elements so both previews keep the wrapper.
+  const renderedSVG = sanitizeMathJaxOutput(adaptor.innerHTML(node));
+  return options.displayMode
+    ? `<div class="md-math md-math-display">${renderedSVG}</div>`
+    : `<span class="md-math md-math-inline">${renderedSVG}</span>`;
 }

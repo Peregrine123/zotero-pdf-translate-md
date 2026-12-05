@@ -23,7 +23,7 @@ service-tencent=腾讯
 service-aliyun=阿里
 service-xftrans=讯飞
 service-chatgpt=ChatGPT
-service-customgpt1=自定义GPT1
+service-customgpt1=自定义 Provider
 service-customgpt2=自定义GPT2
 service-customgpt3=自定义GPT3
 service-azuregpt=AzureGPT
@@ -128,9 +128,11 @@ service-youdaozhiyunllm-dialog-prompt=提示词
 service-youdaozhiyunllm-dialog-stream=流式输出
 
 readerpopup-translate-label=翻译
+readerpopup-copySource-label=复制译文
+readerpopup-copySource-tooltip=复制未渲染的 Markdown 和 LaTeX 源文
 readerpopup-addToNote-label=添加翻译至笔记
 
-pref-title=翻译
+pref-title=PDF 翻译
 
 field-titleTranslation=标题翻译
 field-abstractTranslation=摘要翻译
@@ -163,3 +165,11 @@ service-nllb-dialog-serveendpoint=nllb-serve 接口
 service-nllb-dialog-apilabel=nllb-api 文档
 service-nllb-dialog-servelabel=nllb-serve 文档
 
+
+service-deepseek = DeepSeek 官方
+status-service-unavailable = 该翻译服务已停用。请在设置中选择 DeepSeek 官方或自定义 Provider。
+pref-preview-sample-title = 效用按任务的评估协议衡量。
+pref-preview-sample-body = 其中，\(u(p)\) 表示效用，\(t\) 表示研究步骤。
+status-provider-model-required = 请在翻译设置里填写模型 ID。
+status-provider-endpoint-required = 请在翻译设置里填写有效的自定义接口地址。
+status-paper-context-boundary = 模型未明确区分正文与论文上下文，已隐藏该结果。请重试或关闭「附带论文上下文」。

@@ -23,7 +23,7 @@ service-tencent=Tencent
 service-aliyun=Aliyun
 service-xftrans=Xftrans
 service-chatgpt=ChatGPT
-service-customgpt1=Custom GPT 1
+service-customgpt1=Custom Provider
 service-customgpt2=Custom GPT 2
 service-customgpt3=Custom GPT 3
 service-azuregpt=AzureGPT
@@ -128,9 +128,11 @@ service-youdaozhiyunllm-dialog-prompt=Prompt
 service-youdaozhiyunllm-dialog-stream=Stream
 
 readerpopup-translate-label=Translate
+readerpopup-copySource-label=Copy Translation
+readerpopup-copySource-tooltip=Copy the original Markdown and LaTeX source
 readerpopup-addToNote-label=Add Translation to Note
 
-pref-title=Translate
+pref-title=PDF Translation
 
 field-titleTranslation=Title Translation
 field-abstractTranslation=Abstract Translation
@@ -163,3 +165,11 @@ service-nllb-dialog-serveendpoint=nllb-serve EndPoint
 service-nllb-dialog-apilabel=nllb-api Docs
 service-nllb-dialog-servelabel=nllb-serve Docs
 
+
+service-deepseek = DeepSeek Official
+status-service-unavailable = This translation provider is disabled. Choose DeepSeek Official or Custom Provider in Settings.
+pref-preview-sample-title = Utility is measured by the task’s evaluation protocol.
+pref-preview-sample-body = Here, \(u(p)\) denotes utility and \(t\) denotes the research step.
+status-provider-model-required = Enter a model ID in Translation Settings.
+status-provider-endpoint-required = Enter a valid custom endpoint in Translation Settings.
+status-paper-context-boundary = The model did not separate the translation from paper context. Retry or turn off paper context.

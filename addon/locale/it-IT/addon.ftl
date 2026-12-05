@@ -23,7 +23,7 @@ service-tencent=Tencent
 service-aliyun=Aliyun
 service-xftrans=Xftrans
 service-chatgpt=ChatGPT
-service-customgpt1=Custom GPT 1
+service-customgpt1=Servizio personalizzato
 service-customgpt2=Custom GPT 2
 service-customgpt3=Custom GPT 3
 service-azuregpt=AzureGPT
@@ -128,9 +128,11 @@ service-youdaozhiyunllm-dialog-prompt=Prompt
 service-youdaozhiyunllm-dialog-stream=Stream
 
 readerpopup-translate-label=Traduci
+readerpopup-copySource-label=Copia traduzione
+readerpopup-copySource-tooltip=Copia il testo originale con Markdown e LaTeX
 readerpopup-addToNote-label=Aggiungi traduzione alla nota
 
-pref-title=Translate
+pref-title=Traduzione PDF
 
 field-titleTranslation=Traduzione del titolo
 field-abstractTranslation=Traduzione dell'Abstract
@@ -163,3 +165,11 @@ service-nllb-dialog-serveendpoint=nllb-serve EndPoint
 service-nllb-dialog-apilabel=nllb-api Docs
 service-nllb-dialog-servelabel=nllb-serve Docs
 
+
+service-deepseek = DeepSeek ufficiale
+status-service-unavailable = Questo servizio non è più disponibile. Scegli DeepSeek ufficiale o Servizio personalizzato.
+pref-preview-sample-title = L’utilità è misurata secondo il protocollo di valutazione.
+pref-preview-sample-body = Qui \(u(p)\) indica l’utilità e \(t\) il passo di ricerca.
+status-provider-model-required = Inserisci l’ID del modello nelle impostazioni di traduzione.
+status-provider-endpoint-required = Inserisci un indirizzo API valido nelle impostazioni di traduzione.
+status-paper-context-boundary = Il modello non ha separato la traduzione dal contesto. Riprova o disattiva il contesto dell’articolo.

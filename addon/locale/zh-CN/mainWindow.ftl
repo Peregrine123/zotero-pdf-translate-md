@@ -14,3 +14,6 @@ itemmenu-translateTitle =
     .label = 翻译标题
 itemmenu-translateAbstract =
     .label = 翻译摘要
+
+menu-open-translation-settings =
+    .label = 翻译设置

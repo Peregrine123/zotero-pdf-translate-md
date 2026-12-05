@@ -16,7 +16,6 @@ import {
   addTranslateAnnotationTask,
   addTranslateTask,
   addTranslateTitleTask,
-  getLastTranslateTask,
   TranslateTask,
 } from "./utils/task";
 import { setDefaultPrefSettings } from "./modules/defaultPrefs";
@@ -44,6 +43,8 @@ async function onStartup() {
 
   initLocale();
 
+  await registerPrefsWindow().catch((error) => Zotero.logError(error));
+
   setDefaultPrefSettings();
 
   registerCustomFields();
@@ -53,8 +54,6 @@ async function onStartup() {
   registerShortcuts();
 
   registerNotify(["item"]);
-
-  registerPrefsWindow();
 
   registerExtraColumns();
 
@@ -160,7 +159,7 @@ function onNotify(
 }
 
 function onPrefsLoad(event: Event) {
-  registerPrefsScripts((event.target as any).ownerGlobal);
+  registerPrefsScripts(event.currentTarget as Element);
 }
 
 function onShortcuts(type: string) {
@@ -233,12 +232,6 @@ function onReaderPopupShow(
   event: _ZoteroTypes.Reader.EventParams<"renderTextSelectionPopup">,
 ) {
   const selection = addon.data.translate.selectedText;
-  const task = getLastTranslateTask();
-  if (task?.raw === selection) {
-    buildReaderPopup(event);
-    addon.hooks.onReaderPopupRefresh();
-    return;
-  }
   addTranslateTask(selection, event.reader.itemID);
   buildReaderPopup(event);
   addon.hooks.onReaderPopupRefresh();

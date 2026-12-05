@@ -1,3 +1,7 @@
+import {
+  defaultTranslationProvider,
+  isTranslationProviderId,
+} from "../utils/quickApiConfig";
 import { clearPref, getPref, getPrefJSON, setPref } from "../utils/prefs";
 import { getServiceSecret, setServiceSecret } from "../utils/secret";
 import { services } from "./services";
@@ -5,9 +9,12 @@ import { services } from "./services";
 export function setDefaultPrefSettings() {
   const isZhCN = Zotero.locale === "zh-CN";
   const servicesIds = services.getAllServices().map((service) => service.id);
-  if (!servicesIds.includes((getPref("translateSource") as string) || "")) {
-    // Google Translate is not accessible in China mainland
-    setPref("translateSource", isZhCN ? "cnki" : "googleapi");
+  const selectedProvider = getPref("translateSource");
+  if (!isTranslationProviderId(selectedProvider)) {
+    if (typeof selectedProvider === "string" && selectedProvider) {
+      setPref("legacyTranslateSource", selectedProvider);
+    }
+    setPref("translateSource", defaultTranslationProvider);
   }
   if (!servicesIds.includes((getPref("dictSource") as string) || "")) {
     setPref("dictSource", isZhCN ? "bingdict" : "freedictionaryapi");
@@ -46,9 +53,6 @@ export function setDefaultPrefSettings() {
   if (niutransApiKey) {
     setServiceSecret("niutranspro", niutransApiKey);
     clearPref("niutransApikey");
-  }
-  if (getPref("translateSource") === "niutransLog") {
-    setPref("translateSource", "niutranspro");
   }
   try {
     const oldDict = JSON.parse(

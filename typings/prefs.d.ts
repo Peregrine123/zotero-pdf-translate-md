@@ -58,6 +58,12 @@ declare namespace _ZoteroTypes {
       "disabledLanguages": string;
       "extraEngines": string;
       "titleColumnMode": string;
+      "deepSeek.endPoint": string;
+      "deepSeek.model": string;
+      "deepSeek.temperature": string;
+      "deepSeek.stream": boolean;
+      "legacyTranslateSource": string;
+      "deepSeek.prompt": string;
       "chatGPT.endPoint": string;
       "chatGPT.model": string;
       "chatGPT.temperature": string;

@@ -1,3 +1,7 @@
+import {
+  defaultTranslationProvider,
+  isTranslationProviderId,
+} from "../utils/quickApiConfig";
 import { getLocaleID } from "../utils/locale";
 import { config } from "../../package.json";
 import { getPref, setPref } from "../utils/prefs";
@@ -99,12 +103,11 @@ function onInit({ body, refresh }: { body: HTMLElement; refresh: () => void }) {
 function buildExtraPanel(doc: Document) {
   doc.querySelector("#add-source")?.addEventListener("click", () => {
     const extraServices = getPref("extraEngines");
-    const allServices = services.getAllServices();
     setPref(
       "extraEngines",
       extraServices
-        ? `${extraServices},${allServices[0].id}`
-        : allServices[0].id,
+        ? `${extraServices},${defaultTranslationProvider}`
+        : defaultTranslationProvider,
     );
     openWindowPanel();
   });
@@ -119,7 +122,8 @@ function buildExtraPanel(doc: Document) {
 
   const extraEngines = (getPref("extraEngines") as string)
     .split(",")
-    .filter((thisServiceId) => services.getServiceById(thisServiceId));
+    .map((serviceId, idx) => ({ serviceId, idx }))
+    .filter(({ serviceId }) => isTranslationProviderId(serviceId));
   if (!extraEngines.length) {
     return;
   }
@@ -132,7 +136,7 @@ function buildExtraPanel(doc: Document) {
         flexShrink: "1",
         flexGrow: "1",
       },
-      children: extraEngines.map((serviceId, idx) => {
+      children: extraEngines.map(({ serviceId, idx }) => {
         return {
           tag: "vbox",
           styles: {
@@ -160,6 +164,7 @@ function buildExtraPanel(doc: Document) {
                       listener: (ev: Event) => {
                         const menulist = ev.currentTarget as XUL.MenuList;
                         const newService = menulist.value;
+                        if (!isTranslationProviderId(newService)) return;
                         const [serviceId, idx] =
                           menulist.parentElement?.id.split("-") || [];
                         const extraServices = (

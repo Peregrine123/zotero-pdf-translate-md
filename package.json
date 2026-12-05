@@ -1,7 +1,7 @@
 {
   "name": "zotero-pdf-translate",
-  "version": "2.4.1",
-  "description": "Translate PDF, EPub, webpage, metadata, annotations, notes to the target language. Support 20+ translate services.",
+  "version": "2.4.2",
+  "description": "Translate in Zotero using DeepSeek Official or one custom LLM provider.",
   "config": {
     "addonName": "Translate for Zotero",
     "addonID": "zoteropdftranslate@euclpts.com",
@@ -9,7 +9,7 @@
     "prefsPrefix": "extensions.zotero.ZoteroPDFTranslate",
     "addonInstance": "PDFTranslate",
     "zoteroStrictMinVersion": "7.0.0",
-    "zoteroStrictMaxVersion": "9.9.*"
+    "zoteroStrictMaxVersion": "10.*"
   },
   "main": "src/index.ts",
   "scripts": {
@@ -23,14 +23,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/windingwind/zotero-pdf-translate.git"
+    "url": "git+https://github.com/Peregrine123/zotero-pdf-translate-md.git"
   },
   "author": "windingwind",
   "license": "AGPL-3.0-or-later",
   "bugs": {
-    "url": "https://github.com/windingwind/zotero-pdf-translate/issues"
+    "url": "https://github.com/Peregrine123/zotero-pdf-translate-md/issues"
   },
-  "homepage": "https://github.com/windingwind/zotero-pdf-translate#readme",
+  "homepage": "https://github.com/Peregrine123/zotero-pdf-translate-md#readme",
   "dependencies": {
     "franc": "^6.2.0",
     "iso639-js": "^1.1.3",

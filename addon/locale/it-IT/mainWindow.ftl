@@ -14,3 +14,5 @@ itemmenu-translateTitle =
     .label = Traduci Titolo
 itemmenu-translateAbstract =
     .label = Traduci Abstract
+menu-open-translation-settings =
+    .label = Impostazioni di traduzione

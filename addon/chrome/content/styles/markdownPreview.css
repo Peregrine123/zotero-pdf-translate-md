@@ -7,9 +7,13 @@
   box-sizing: border-box;
   padding: 6px;
   white-space: normal;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
   font-family: inherit;
   font-size: inherit;
-  line-height: inherit;
+  line-height: max(var(--md-source-line-height, 1.4em), 1.4em);
   color: inherit;
   --md-math-font-scale: 1em;
   --md-math-display-margin: 0.85em;
@@ -30,17 +34,27 @@
   --md-math-display-margin: 0.65em;
 }
 
-.markdown-preview mjx-container {
+.markdown-preview .md-math {
   margin: 0;
   font-size: var(--md-math-font-scale);
   text-indent: 0;
 }
 
-.markdown-preview mjx-container[display="true"] {
+.markdown-preview .md-math-display {
+  display: block;
   margin: var(--md-math-display-margin) 0;
+  max-width: 100%;
+  overflow: auto;
+  /* SVG descenders should remain visible inside a horizontally scrolling box. */
+  padding-block: 0.15em;
 }
 
-.markdown-preview mjx-container svg {
+.markdown-preview .md-math-display svg {
+  display: block;
+  margin-inline: auto;
+}
+
+.markdown-preview .md-math svg {
   vertical-align: middle;
 }
 
@@ -53,6 +67,13 @@
 }
 
 .markdown-preview pre {
+  max-inline-size: 100%;
+  overflow: auto;
+}
+
+.markdown-preview table {
+  max-inline-size: 100%;
+  display: block;
   overflow: auto;
 }
 
@@ -63,4 +84,14 @@
 
 .markdown-preview a {
   text-decoration: underline;
+}
+
+.markdown-preview .md-inline-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.markdown-preview .md-image-alt {
+  font-style: italic;
 }

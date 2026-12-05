@@ -1,3 +1,4 @@
+import { isTranslationProviderId } from "./utils/quickApiConfig";
 import { getPref } from "./utils/prefs";
 import { TranslateTask } from "./utils/task";
 import { version } from "../package.json";
@@ -98,8 +99,10 @@ async function translate(
   if (typeof service === "string") {
     currentService = service;
   } else if (Array.isArray(service)) {
-    currentService = service[0];
-    candidateServices = service.slice(1);
+    const enabled = service.filter(isTranslationProviderId);
+    currentService =
+      enabled[0] ?? service[0] ?? (getPref("translateSource") as string);
+    candidateServices = enabled.slice(1);
   } else {
     currentService = getPref("translateSource") as string;
   }
@@ -155,7 +158,7 @@ function getTemporaryRefreshHandler(options?: { task?: TranslateTask }) {
  */
 function getServices() {
   return addon.data.translate.services
-    .getAllServices()
+    .getTranslationProviders()
     .map((service) => Object.assign({}, service));
 }
 

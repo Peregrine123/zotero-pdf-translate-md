@@ -1,17 +1,14 @@
 import { config } from "../../package.json";
 import { getPref } from "../utils/prefs";
-import { renderMarkdownWithMath } from "../utils/markdownRenderer";
-import {
-  applyMarkdownStyle,
-  syncMarkdownPreviewTypography,
-} from "../utils/markdownPreviewStyle";
+import { PreviewEditState } from "../utils/previewEditState";
+import { updateMarkdownPreview } from "../utils/markdownPreviewStyle";
 
 export class MathTextboxElement extends XULElementBase {
   private _textbox: XULTextBoxElement | null = null;
   private _overlay: HTMLElement | null = null;
   private _value: string = "";
-  private _renderedValue: string | null = null;
   private _editing = false;
+  private _editState = new PreviewEditState();
 
   private _upgradeProperty(prop: "value" | "placeholder"): void {
     // If a property was set before the custom element upgraded/initialized,
@@ -66,6 +63,7 @@ export class MathTextboxElement extends XULElementBase {
 
   set value(v: string) {
     if (this._editing) {
+      if (this.hasAttribute("output")) this._editState.update(v ?? "");
       return;
     }
     this._value = v ?? "";
@@ -89,11 +87,13 @@ export class MathTextboxElement extends XULElementBase {
   private _onInput = (e: Event) => {
     const val = (e.target as HTMLTextAreaElement).value;
     this._value = val;
+    this._editState.markEdited();
     // do not redispatch input; bubble from inner editable-text already reaches panel listener
   };
 
   private _onFocus = () => {
     // Focus means the user is editing/selecting raw Markdown.
+    this._editState.begin();
     this._editing = true;
     this._hideOverlay();
     this._setTextboxTabbable(true);
@@ -102,14 +102,14 @@ export class MathTextboxElement extends XULElementBase {
   private _onBlur = () => {
     // When editing an "output" box, show preview again on blur.
     this._editing = false;
-    this._updateOverlay();
+    const pending = this._editState.finish();
+    if (pending !== undefined) this.value = pending;
+    else this._updateOverlay();
   };
 
   private _onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Escape") return;
     // Exit edit mode without requiring a click elsewhere.
-    this._editing = false;
-    this._updateOverlay();
     this._textbox?.blur();
     e.stopPropagation();
   };
@@ -148,22 +148,7 @@ export class MathTextboxElement extends XULElementBase {
 
   private _showOverlay(): void {
     const overlay = this._getOrCreateOverlay();
-    applyMarkdownStyle(overlay);
-    try {
-      syncMarkdownPreviewTypography(this._textbox ?? this, overlay);
-    } catch {
-      // Keep rendering even if typography sync fails on some host elements.
-    }
-
-    if (this._renderedValue !== this._value || !overlay.innerHTML) {
-      try {
-        overlay.innerHTML = renderMarkdownWithMath(this._value);
-      } catch {
-        // Fall back to current plain text so UI does not appear "stuck/truncated".
-        overlay.innerHTML = this._toPlainHtml(this._value);
-      }
-      this._renderedValue = this._value;
-    }
+    updateMarkdownPreview(this._textbox ?? this, overlay, this._value);
     this.toggleAttribute("overlay-visible", true);
   }
 
@@ -180,7 +165,8 @@ export class MathTextboxElement extends XULElementBase {
     const isOutput = this.hasAttribute("output");
     if (isOutput) {
       // Avoid stealing clicks so users can select/copy rendered content or click links.
-      overlay.addEventListener("dblclick", () => {
+      overlay.addEventListener("dblclick", (event) => {
+        if ((event.target as Element | null)?.closest("a")) return;
         this._editing = true;
         this._hideOverlay();
         this._setTextboxTabbable(true);
@@ -199,22 +185,11 @@ export class MathTextboxElement extends XULElementBase {
     return overlay;
   }
 
-  private _toPlainHtml(text: string): string {
-    const HTML_NS = "http://www.w3.org/1999/xhtml";
-    const node = this.ownerDocument.createElementNS(
-      HTML_NS,
-      "div",
-    ) as unknown as HTMLElement;
-    node.textContent = text;
-    return node.innerHTML.replace(/\n/g, "<br />");
-  }
-
   private _hideOverlay(): void {
     if (this._overlay) {
       this._overlay.remove();
       this._overlay = null;
     }
-    this._renderedValue = null;
     this.toggleAttribute("overlay-visible", false);
   }
 

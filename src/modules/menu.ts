@@ -1,4 +1,5 @@
 import { config } from "../../package.json";
+import { openTranslationPreferences } from "./preferenceWindow";
 import { getPref } from "../utils/prefs";
 import {
   addTranslateAbstractTask,
@@ -8,6 +9,24 @@ import {
 
 export function registerMenu() {
   const menuIcon = `chrome://${config.addonRef}/content/icons/favicon.png`;
+
+  Zotero.MenuManager.registerMenu({
+    menuID: `${config.addonRef}-open-settings`,
+    pluginID: config.addonID,
+    target: "main/menubar/tools",
+    menus: [
+      {
+        menuType: "menuitem",
+        l10nID: `${config.addonRef}-menu-open-translation-settings`,
+        icon: menuIcon,
+        onCommand: () => {
+          void openTranslationPreferences().catch((error) =>
+            Zotero.logError(error),
+          );
+        },
+      },
+    ],
+  });
 
   Zotero.MenuManager.registerMenu({
     menuID: `${config.addonRef}-translate-title`,

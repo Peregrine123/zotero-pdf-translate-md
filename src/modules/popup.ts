@@ -2,13 +2,22 @@ import { SVGIcon } from "../utils/config";
 import { config } from "../../package.json";
 import { getString } from "../utils/locale";
 import { getPref, setPref } from "../utils/prefs";
+import { copyTranslationSource } from "../utils/copySource";
+import { PreviewEditState } from "../utils/previewEditState";
 import { addTranslateTask, getLastTranslateTask } from "../utils/task";
 import { slice } from "../utils/str";
-import { renderMarkdownWithMath } from "../utils/markdownRenderer";
-import {
-  applyMarkdownStyle,
-  syncMarkdownPreviewTypography,
-} from "../utils/markdownPreviewStyle";
+import { updateMarkdownPreview } from "../utils/markdownPreviewStyle";
+
+const popupEdits = new WeakMap<HTMLTextAreaElement, PreviewEditState>();
+
+function popupEditState(textarea: HTMLTextAreaElement): PreviewEditState {
+  let state = popupEdits.get(textarea);
+  if (!state) {
+    state = new PreviewEditState();
+    popupEdits.set(textarea, state);
+  }
+  return state;
+}
 
 function ensurePopupPreviewStyles(doc: Document): void {
   const head = doc.head || doc.documentElement;
@@ -48,9 +57,7 @@ function showPopupPreview(
     popup.style.position = "relative";
   }
 
-  preview.innerHTML = renderMarkdownWithMath(textarea.value);
-  applyMarkdownStyle(preview);
-  syncMarkdownPreviewTypography(textarea, preview);
+  updateMarkdownPreview(textarea, preview, textarea.value);
 
   // Position overlay to match the textarea box.
   const popupRect = popup.getBoundingClientRect();
@@ -108,6 +115,9 @@ export function updateReaderPopup() {
   const preview = popup?.querySelector(
     `#${makeId("preview")}`,
   ) as HTMLDivElement | null;
+  const copyButton = popup.querySelector<HTMLButtonElement>(
+    `#${makeId("copy-translation")}`,
+  );
   const addToNoteButton = popup?.querySelector(
     `#${makeId("addtonote")}`,
   ) as HTMLDivElement;
@@ -125,11 +135,13 @@ export function updateReaderPopup() {
     updateHidden(translateButton, true);
     updateHidden(textarea, true);
     if (preview) updateHidden(preview, true);
+    if (copyButton) updateHidden(copyButton, true);
     updateHidden(addToNoteButton, true);
     return;
   }
   const task = getLastTranslateTask({ type: "text" });
   if (!task) {
+    if (copyButton) updateHidden(copyButton, true);
     return;
   }
   popup.setAttribute("translate-task-id", task.id);
@@ -172,8 +184,14 @@ export function updateReaderPopup() {
 
   const isEditing = textarea.ownerDocument.activeElement === textarea;
   textarea.hidden = hidePopupTextarea || !hideTranslateButton;
-  if (!isEditing) {
-    textarea.value = task.result || task.raw;
+  const latestText = task.result || task.raw;
+  if (isEditing) popupEditState(textarea).update(latestText);
+  else textarea.value = latestText;
+  if (copyButton) {
+    updateHidden(
+      copyButton,
+      textarea.hidden || task.status !== "success" || !task.result.trim(),
+    );
   }
   textarea.style.fontSize = `${getPref("fontSize")}px`;
   textarea.style.lineHeight = `${
@@ -321,9 +339,18 @@ export function buildReaderPopup(
               },
             },
             {
+              type: "input",
+              listener: (ev) => {
+                popupEditState(
+                  ev.currentTarget as HTMLTextAreaElement,
+                ).markEdited();
+              },
+            },
+            {
               type: "focus",
               listener: (ev) => {
                 const textarea = ev.currentTarget as HTMLTextAreaElement;
+                popupEditState(textarea).begin();
                 const preview = popup.querySelector(
                   `#${makeId("preview")}`,
                 ) as HTMLDivElement | null;
@@ -334,6 +361,8 @@ export function buildReaderPopup(
               type: "blur",
               listener: (ev) => {
                 const textarea = ev.currentTarget as HTMLTextAreaElement;
+                const pending = popupEditState(textarea).finish();
+                if (pending !== undefined) textarea.value = pending;
                 const preview = popup.querySelector(
                   `#${makeId("preview")}`,
                 ) as HTMLDivElement | null;
@@ -386,12 +415,51 @@ export function buildReaderPopup(
           ignoreIfExists: true,
           listeners: [
             {
-              type: "click",
-              listener: () => {
+              type: "dblclick",
+              listener: (event: Event) => {
+                if ((event.target as Element | null)?.closest("a")) return;
                 const textarea = popup.querySelector(
                   `#${makeId("text")}`,
                 ) as HTMLTextAreaElement;
                 textarea.focus();
+              },
+            },
+          ],
+        },
+        {
+          tag: "button",
+          namespace: "html",
+          id: makeId("copy-translation"),
+          classList: [
+            "toolbar-button",
+            "wide-button",
+            `${config.addonRef}-readerpopup`,
+          ],
+          attributes: {
+            type: "button",
+            title: getString("readerpopup-copySource-tooltip"),
+          },
+          styles: { display: "none" },
+          properties: {
+            textContent: getString("readerpopup-copySource-label"),
+          },
+          ignoreIfExists: true,
+          listeners: [
+            {
+              type: "mousedown",
+              // A mouse click should not blur an edited text area before copying.
+              listener: (event: Event) => event.preventDefault(),
+            },
+            {
+              type: "click",
+              listener: (event: Event) => {
+                event.stopPropagation();
+                copyTranslationSource(
+                  popup.querySelector<HTMLTextAreaElement>(
+                    `#${makeId("text")}`,
+                  ),
+                  ztoolkit.Clipboard,
+                );
               },
             },
           ],
@@ -510,7 +578,7 @@ function updatePopupSize(
   resetSize: boolean = true,
 ): void {
   const keepSize = getPref("keepPopupSize") as boolean;
-  if (keepSize) {
+  if (keepSize || textarea.hidden) {
     return;
   }
   if (resetSize) {
@@ -518,6 +586,8 @@ function updatePopupSize(
     textarea.style.height = "30px";
   }
   const viewer = selectionMenu.ownerDocument.body;
+  const viewportHeight =
+    selectionMenu.ownerDocument.defaultView?.innerHeight ?? viewer.clientHeight;
   // Get current H & W
   const textHeight = textarea.scrollHeight;
   const textWidth = textarea.scrollWidth;
@@ -533,5 +603,7 @@ function updatePopupSize(
     return;
   }
   // Update height
-  textarea.style.height = `${textHeight + 3}px`;
+  // Leave room for the popup in the reader; the preview itself scrolls.
+  const maxHeight = Math.max(30, Math.floor(viewportHeight * 0.6));
+  textarea.style.height = `${Math.min(textHeight + 3, maxHeight)}px`;
 }

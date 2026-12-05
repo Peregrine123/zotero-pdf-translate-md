@@ -1,5 +1,5 @@
 pref("__prefsPrefix__.enableAuto", true);
-pref("__prefsPrefix__.enableDict", true);
+pref("__prefsPrefix__.enableDict", false);
 pref("__prefsPrefix__.attachPaperContext", false);
 pref("__prefsPrefix__.enablePopup", true);
 pref("__prefsPrefix__.enableComment", false);
@@ -50,6 +50,18 @@ pref("__prefsPrefix__.disabledLanguages", "");
 pref("__prefsPrefix__.extraEngines", "");
 pref("__prefsPrefix__.titleColumnMode", "raw");
 pref(
+  "__prefsPrefix__.deepSeek.endPoint",
+  "https://api.deepseek.com/chat/completions",
+);
+pref("__prefsPrefix__.deepSeek.model", "deepseek-flash");
+pref("__prefsPrefix__.deepSeek.temperature", "1.0");
+pref("__prefsPrefix__.deepSeek.stream", true);
+pref("__prefsPrefix__.legacyTranslateSource", "");
+pref(
+  "__prefsPrefix__.deepSeek.prompt",
+  "As an academic expert with specialized knowledge in various fields, please provide a proficient and precise translation from ${langFrom} to ${langTo} of the academic text enclosed in 🔤. It is crucial to maintaining the original phrase or sentence and ensure accuracy while utilizing the appropriate language. The text is as follows:  🔤 ${sourceText} 🔤  Preserve Markdown structure and LaTeX formulas and delimiters. Please provide the translated result without any additional explanation and remove 🔤.",
+);
+pref(
   "__prefsPrefix__.chatGPT.endPoint",
   "https://api.openai.com/v1/chat/completions",
 );
@@ -57,7 +69,7 @@ pref("__prefsPrefix__.chatGPT.model", "gpt-4o-mini");
 pref("__prefsPrefix__.chatGPT.temperature", "1.0");
 pref(
   "__prefsPrefix__.chatGPT.prompt",
-  "As an academic expert with specialized knowledge in various fields, please provide a proficient and precise translation from ${langFrom} to ${langTo} of the academic text enclosed in 🔤. It is crucial to maintaining the original phrase or sentence and ensure accuracy while utilizing the appropriate language. The text is as follows:  🔤 ${sourceText} 🔤  Please provide the translated result without any additional explanation and remove 🔤.",
+  "As an academic expert with specialized knowledge in various fields, please provide a proficient and precise translation from ${langFrom} to ${langTo} of the academic text enclosed in 🔤. It is crucial to maintaining the original phrase or sentence and ensure accuracy while utilizing the appropriate language. The text is as follows:  🔤 ${sourceText} 🔤  Preserve Markdown structure and LaTeX formulas and delimiters. Please provide the translated result without any additional explanation and remove 🔤.",
 );
 pref("__prefsPrefix__.chatGPT.stream", true);
 pref("__prefsPrefix__.chatGPT.customParams", "");
@@ -98,7 +110,7 @@ pref("__prefsPrefix__.qwenmt.domains", "");
 pref("__prefsPrefix__.aliyun.action", "TranslateGeneral");
 pref("__prefsPrefix__.aliyun.scene", "general");
 
-pref("__prefsPrefix__.enableMathRendering", false);
+pref("__prefsPrefix__.enableMathRendering", true);
 pref("__prefsPrefix__.mathRenderingStyle", "paper");
 pref("__prefsPrefix__.stripEmptyLines", false);
 pref("__prefsPrefix__.libretranslate.endpoint", "http://localhost:5000");

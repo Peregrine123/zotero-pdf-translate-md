@@ -70,6 +70,7 @@ function checkUpdateFile(path) {
   }
 
   for (const u of updates) {
+    if (u.version !== pkg.version) continue; // Older artifacts retain their original compatibility.
     const app = u?.applications?.zotero;
     if (!app) continue;
     if (app.strict_min_version !== expectedMin) {
@@ -91,6 +92,7 @@ function checkUpdateFile(path) {
 
 checkUpdateFile("update.json");
 checkUpdateFile("update.rdf");
+checkUpdateFile("update-beta.json");
 
 // eslint-disable-next-line no-console
 console.log(

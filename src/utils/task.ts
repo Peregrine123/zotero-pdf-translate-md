@@ -1,3 +1,8 @@
+import {
+  defaultTranslationProvider,
+  isTranslationProviderId,
+} from "./quickApiConfig";
+import { prepareTranslationSource } from "./translationText";
 import { inferLanguage, matchLanguage } from "./config";
 import { getString } from "./locale";
 import { getPref } from "./prefs";
@@ -90,11 +95,31 @@ export interface TranslateTask {
    * If the task is once processed.
    */
   processed?: boolean;
+  cacheContextFree?: boolean;
+  cacheProviderRevision?: number;
 }
 
 export type TranslateTaskProcessor = (
   data: Required<TranslateTask>,
 ) => Promise<void> | void;
+
+export function resolveTranslateTaskLanguage(data: TranslateTask): void {
+  if (!data.langfrom || !data.langto) {
+    const { fromLanguage, toLanguage, isInferred } = autoDetectLanguage(
+      Zotero.Items.get(data.itemId || -1),
+    );
+    data.langfrom = data.langfrom || fromLanguage;
+    data.langto = data.langto || toLanguage;
+    if (isInferred) {
+      data.langfromInferred = true;
+    }
+  }
+
+  // If the task is not new, update language settings
+  if (data.processed) {
+    updateTranslateTaskLang(data);
+  }
+}
 
 export class TranslateTaskRunner {
   protected processor: TranslateTaskProcessor;
@@ -106,29 +131,14 @@ export class TranslateTaskRunner {
     // @ts-ignore - Plugin instance is not typed
     const addon = Zotero[config.addonInstance] as Addon;
     const ztoolkit = addon.data.ztoolkit;
-    if (!data.langfrom || !data.langto) {
-      ztoolkit.log("try auto detect language");
-      const { fromLanguage, toLanguage, isInferred } = autoDetectLanguage(
-        Zotero.Items.get(data.itemId || -1),
-      );
-      data.langfrom = data.langfrom || fromLanguage;
-      data.langto = data.langto || toLanguage;
-      if (isInferred) {
-        data.langfromInferred = true;
-      }
-    }
-
-    // If the task is not new, update language settings
-    if (data.processed) {
-      updateTranslateTaskLang(data);
-    }
+    resolveTranslateTaskLanguage(data);
 
     data.callerID = data.callerID || config.addonID;
 
     data.secret = getServiceSecret(data.service);
     data.status = "processing";
     try {
-      ztoolkit.log(data);
+      ztoolkit.log("translate task", { id: data.id, service: data.service });
       await this.processor(data as Required<TranslateTask>);
       data.status = "success";
     } catch (e) {
@@ -157,10 +167,7 @@ export function addTranslateTask(
   // @ts-ignore - Plugin instance is not typed
   const addon = Zotero[config.addonInstance] as Addon;
   type = type || "text";
-  // Filter raw string
-
-  // eslint-disable-next-line no-control-regex
-  raw = raw.replace(/[\u0000-\u001F\u007F-\u009F]/gu, " ").normalize("NFKC");
+  raw = prepareTranslationSource(raw);
 
   // Append raw text to last task's raw if in concat mode
   const isConcatMode =
@@ -168,7 +175,7 @@ export function addTranslateTask(
     (addon.data.translate.concatCheckbox ||
       (getPref("enableConcatKey") && addon.data.translate.concatKey));
   const lastTask = getLastTranslateTask({ type: "text" });
-  if (isConcatMode && lastTask) {
+  if (isConcatMode && lastTask && lastTask.itemId === itemId) {
     lastTask.raw += " " + raw;
     lastTask.extraTasks.forEach((extraTask) => (extraTask.raw += " " + raw));
     lastTask.status = "waiting";
@@ -204,7 +211,7 @@ export function addTranslateTask(
   ) {
     (getPref("extraEngines") as string)
       .split(",")
-      .filter((s) => s)
+      .filter(isTranslationProviderId)
       .forEach((extraService) =>
         newTask.extraTasks.push({
           id: `${Zotero.Utilities.randomString()}-${new Date().getTime()}`,
@@ -294,20 +301,10 @@ export function addTranslateAbstractTask(
 }
 
 function setDefaultService(task: TranslateTask) {
-  // Use wordService(dictSource) for single word translation
-  if (
-    getPref("enableDict") &&
-    task.raw.trim().split(/[^a-zA-Z]+/).length == 1
-  ) {
-    task.service = getPref("dictSource") as string;
-    task.candidateServices.push(getPref("translateSource") as string);
-  } else {
-    task.service = getPref("translateSource") as string;
-  }
-
-  // In case service is still empty
-  task.service =
-    task.service || addon.data.translate.services.getAllServices()[0].id;
+  const provider = getPref("translateSource");
+  task.service = isTranslationProviderId(provider)
+    ? provider
+    : defaultTranslationProvider;
 }
 
 function cleanTasks() {
@@ -392,7 +389,11 @@ export function autoDetectLanguage(item: Zotero.Item | null) {
   // Use cached source language
   const sourceLanguageCache =
     addon.data.translate.cachedSourceLanguage[item.id];
-  if (sourceLanguageCache && sourceLanguageCache !== toLanguage) {
+  if (
+    getPref("enableAutoDetectLanguage") &&
+    sourceLanguageCache &&
+    sourceLanguageCache !== toLanguage
+  ) {
     return {
       fromLanguage: sourceLanguageCache,
       toLanguage,

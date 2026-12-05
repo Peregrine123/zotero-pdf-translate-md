@@ -1,4 +1,4 @@
-import { getPref, transformPromptWithContext } from "../../utils";
+import { getPref, formatTranslationPrompt } from "../../utils";
 import { TranslateService } from "./base";
 import type { TranslateTask } from "../../utils/task";
 
@@ -10,12 +10,11 @@ const translate = <TranslateService["translate"]>async function (data) {
     langTo: string,
     sourceText: string,
   ) {
-    return transformPromptWithContext(
+    return formatTranslationPrompt(
       "gemini.prompt",
       langFrom,
       langTo,
       sourceText,
-      data,
     );
   }
 

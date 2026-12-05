@@ -4,7 +4,7 @@ import test from "node:test";
 import { renderMarkdownWithMath } from "../src/utils/markdownRenderer";
 
 function mathNodeCount(html: string): number {
-  return html.match(/<mjx-container\b/g)?.length ?? 0;
+  return html.match(/class="md-math /g)?.length ?? 0;
 }
 
 function assertRendersMath(markdown: string, expectedCount = 1): void {
@@ -25,19 +25,13 @@ test("renderMarkdownWithMath: renders basic markdown", () => {
 
 test("renderMarkdownWithMath: renders inline math ($...$) via MathJax", () => {
   const html = renderMarkdownWithMath("Inline $a^2+b^2=c^2$ test");
-  assert.ok(
-    html.includes("mjx-container"),
-    "expected MathJax markup in output",
-  );
+  assert.ok(html.includes("md-math"), "expected MathJax markup in output");
   assert.ok(!html.includes("$a^2"), "expected raw $...$ to be consumed");
 });
 
 test("renderMarkdownWithMath: renders short inline math ($k$)", () => {
   const html = renderMarkdownWithMath("Short $k$ ok");
-  assert.ok(
-    html.includes("mjx-container"),
-    "expected MathJax markup in output",
-  );
+  assert.ok(html.includes("md-math"), "expected MathJax markup in output");
 });
 
 test("renderMarkdownWithMath: renders inline dollar math with math signals", () => {
@@ -72,7 +66,7 @@ test("renderMarkdownWithMath: keeps escaped dollars as text", () => {
 
 test("renderMarkdownWithMath: renders adjacent inline math blocks", () => {
   const html = renderMarkdownWithMath("$a$$b$");
-  const count = html.match(/mjx-container/g)?.length ?? 0;
+  const count = html.match(/md-math/g)?.length ?? 0;
   assert.equal(count, 2);
 });
 
@@ -81,8 +75,7 @@ test("renderMarkdownWithMath: renders block math ($$...$$) via MathJax", () => {
     "$$\n\\int_0^1 x^2\\,dx = \\\\frac{1}{3}\n$$",
   );
   assert.ok(
-    html.includes('mjx-container display="true"') ||
-      html.includes("mjx-container"),
+    html.includes('class="md-math md-math-display"'),
     "expected MathJax display markup in output",
   );
 });
@@ -108,11 +101,17 @@ test("renderMarkdownWithMath: rejects inline text around display math delimiters
   assertDoesNotRenderMath("before $$ a^2 $$ after");
 });
 
-test("renderMarkdownWithMath: does not support paren or bracket TeX delimiters", () => {
-  assertDoesNotRenderMath("Inline \\(a^2\\) should stay text");
-  assertDoesNotRenderMath("Display \\[a^2\\] should stay text");
-  assertDoesNotRenderMath("Inline \\\\(a^2\\\\) should stay text");
-  assertDoesNotRenderMath("Display \\\\[a^2\\\\] should stay text");
+test("renderMarkdownWithMath: renders explicit TeX delimiters without relaxing dollar heuristics", () => {
+  assertRendersMath(String.raw`中文行内 \( \frac{1}{2} \) 后续`);
+  assertRendersMath(String.raw`\[ a^2 \]`);
+  assertRendersMath(String.raw`\[
+\begin{aligned}a &= 1 \\ b &= 2\end{aligned}
+\]`);
+  assertRendersMath("$$\na^2+b^2 $$");
+  assertDoesNotRenderMath(String.raw`Inline \\(a^2\\) is escaped`);
+  assertDoesNotRenderMath(String.raw`\\[a^2\\] is escaped`);
+  assertDoesNotRenderMath("Code `" + String.raw`\(a^2\)` + "` stays code");
+  assertDoesNotRenderMath(String.raw`\[a^2\] trailing prose`);
 });
 
 test("renderMarkdownWithMath: does not render math inside code spans or blocks", () => {
@@ -165,8 +164,57 @@ test("renderMarkdownWithMath: strips unsafe MathJax data href output", () => {
   );
 });
 
-test("renderMarkdownWithMath: does not render images by default", () => {
+test("renderMarkdownWithMath: does not load remote image assets by default", () => {
   const html = renderMarkdownWithMath("![alt](https://example.com/a.png)");
   assert.ok(!html.includes("<img"), "image tag should be stripped");
   assert.ok(html.includes("alt"), "alt text should be preserved");
+});
+
+test("renderMarkdownWithMath: renders marked function notation and variables in academic prose", () => {
+  assertRendersMath(
+    "其中 $u(p)$ 是按评估协议衡量的效用。在研究步骤 $t$，智能体使用研究状态。",
+    2,
+  );
+  assertRendersMath("$f(x,y)$ 和 $R(1)$", 2);
+  assertRendersMath(
+    String.raw`其中 \(u(p)\) 表示效用，在研究步骤 \(t\) 使用研究状态。`,
+    2,
+  );
+  assertDoesNotRenderMath("其中 u(p) 表示效用，在研究步骤 t 使用研究状态。");
+  assertDoesNotRenderMath(
+    "普通代码 `$u(p)$`，以及 $important(abc)$ 和 $f(notes)$",
+  );
+});
+
+test("Markdown preview renders embedded PNG but leaves remote and unsafe image URLs unloaded", () => {
+  const base64 =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+  const inline = renderMarkdownWithMath(
+    `![local raster](data:image/png;base64,${base64})`,
+  );
+  assert.match(inline, /<img class="md-inline-image" alt="local raster"/);
+  const external = renderMarkdownWithMath(
+    "![figure](https://example.invalid/fig.png)",
+  );
+  assert.match(
+    external,
+    /class="md-image-alt" href="https:\/\/example\.invalid\/fig\.png"/,
+  );
+  assert.doesNotMatch(external, /<img/);
+  for (const image of [
+    "![](file:///image.png)",
+    "![](relative.png)",
+    `![spoof](data:image/svg+xml;base64,${base64})`,
+    `![spoof](data:image/jpeg;base64,${base64})`,
+  ]) {
+    const html = renderMarkdownWithMath(image);
+    assert.doesNotMatch(html, /<img|href=/);
+    assert.match(html, /md-image-alt/);
+  }
+});
+
+test("line breaks and rules are XML-safe for the Zotero sidebar", () => {
+  const html = renderMarkdownWithMath("line one\nline two\n\n---\n\ntail");
+  assert.match(html, /<br \/>/);
+  assert.match(html, /<hr \/>/);
 });

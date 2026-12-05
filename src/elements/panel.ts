@@ -1,7 +1,9 @@
+import { isTranslationProviderId } from "../utils/quickApiConfig";
 import { config } from "../../package.json";
 import { PluginCEBase } from "./base";
 import { getPref, setPref } from "../utils/prefs";
 import { LANG_CODE } from "../utils/config";
+import { copyTranslationSource } from "../utils/copySource";
 import {
   addTranslateTask,
   autoDetectLanguage,
@@ -113,6 +115,7 @@ export class TranslatorPanel extends PluginCEBase {
     // Services
     this._queryID("services")?.addEventListener("command", (e) => {
       const newService = (e.target as XUL.MenuList).value;
+      if (!isTranslationProviderId(newService)) return;
       setPref("translateSource", newService);
       this._addon.hooks.onReaderTabPanelRefresh();
       const data = getLastTranslateTask();
@@ -261,15 +264,13 @@ export class TranslatorPanel extends PluginCEBase {
     });
 
     this._queryID("copy-result")?.addEventListener("command", () => {
-      const task = getLastTranslateTask({
-        id: this._taskID,
-      });
-      if (!task) {
-        return;
-      }
-      new this._addon.data.ztoolkit.Clipboard()
-        .addText(task.result, "text/plain")
-        .copy();
+      const translationField = this._queryID(
+        getPref("rawResultOrder") ? "raw-text" : "result-text",
+      ) as HTMLTextAreaElement | null;
+      copyTranslationSource(
+        translationField,
+        this._addon.data.ztoolkit.Clipboard,
+      );
     });
 
     this._queryID("copy-both")?.addEventListener("command", () => {

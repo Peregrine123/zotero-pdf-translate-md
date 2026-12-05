@@ -1,16 +1,29 @@
+import {
+  allowedTranslationProviderIds,
+  isTranslationProviderId,
+} from "../../utils/quickApiConfig";
 import { TranslateService } from "./base";
+import { canReuseTranslation } from "../../utils/translationCache";
 import {
   getString,
   getPref,
   getLastTranslateTask,
   TranslateTask,
   TranslateTaskRunner,
+  resolveTranslateTaskLanguage,
   stripEmptyLines,
 } from "../../utils";
 
 import { Aliyun } from "./aliyun";
 import { Tencent } from "./tencent";
-import { ChatGPT, customGPT1, customGPT2, customGPT3, azureGPT } from "./gpt";
+import {
+  ChatGPT,
+  DeepSeek,
+  customGPT1,
+  customGPT2,
+  customGPT3,
+  azureGPT,
+} from "./gpt";
 import { Baidu } from "./baidu";
 import { BaiduField } from "./baidufield";
 import { Bing } from "./bing";
@@ -66,6 +79,7 @@ const register: TranslateService[] = [
   Google,
   GoogleAPI,
   ChatGPT,
+  DeepSeek,
   customGPT1,
   customGPT2,
   customGPT3,
@@ -152,12 +166,20 @@ export class TranslationServices {
   }
 
   public getAllServicesWithType(type: string): TranslateService[] {
+    if (type === "sentence") return this.getTranslationProviders();
     return this.getAllServices().filter((service) => service.type === type);
+  }
+
+  public getTranslationProviders(): TranslateService[] {
+    return allowedTranslationProviderIds.map((id) => this.getServiceById(id)!);
   }
 
   public getServiceNameByID(id: string): string {
     const baseName =
-      (getPref(`renameServices.${id}`) as string) || getString(`service-${id}`);
+      (isTranslationProviderId(id)
+        ? ""
+        : (getPref(`renameServices.${id}`) as string)) ||
+      getString(`service-${id}`);
     const service = this.getServiceById(id);
     if (
       !!service?.defaultSecret ||
@@ -243,6 +265,13 @@ export class TranslationServices {
       ztoolkit.log("skipped empty");
       return false;
     }
+    if (!isTranslationProviderId(task.service)) {
+      task.result = getString("status-service-unavailable");
+      task.status = "fail";
+      if (!noDisplay) addon.api.getTemporaryRefreshHandler()();
+      return false;
+    }
+    resolveTranslateTaskLanguage(task);
     task.status = "processing" as TranslateTask["status"];
     // Check whether item language is in disabled languages list
     let disabledByItemLanguage = false;
@@ -279,24 +308,27 @@ export class TranslationServices {
       addon.api.getTemporaryRefreshHandler()();
     }
 
+    const usePaperContext = !!getPref("attachPaperContext");
+    task.cacheProviderRevision = Number(
+      getPref("providerSettingsRevision") || 0,
+    );
     let cacheHit = false;
     if (!noCache) {
       // Check cache
-      const cachedTask = addon.data.translate.queue.findLast((_t) => {
-        return (
-          _t.status === "success" &&
-          _t.raw === task!.raw &&
-          _t.service === task!.service &&
-          (!task.langfrom || _t.langfrom === task.langfrom) &&
-          (!task.langto || _t.langto === task.langto)
-        );
-      });
+      const cachedTask = addon.data.translate.queue.findLast((candidate) =>
+        canReuseTranslation(candidate, task!, usePaperContext),
+      );
 
       if (cachedTask) {
         cacheHit = true;
-        ztoolkit.log("cache hit", cachedTask);
+        ztoolkit.log("cache hit", {
+          id: cachedTask.id,
+          service: cachedTask.service,
+        });
         task.result = cachedTask.result;
         task.status = "success";
+        task.processed = true;
+        task.cacheContextFree = true;
 
         if (!noDisplay) {
           addon.api.getTemporaryRefreshHandler()();
@@ -315,12 +347,19 @@ export class TranslationServices {
 
       // Run task
       const runner = new TranslateTaskRunner(service.translate);
+      task.cacheContextFree = false;
       await runner.run(task);
+      task.cacheContextFree =
+        !usePaperContext && !getPref("attachPaperContext");
 
       // Apply strip empty lines if enabled
       const stripEnabled = getPref("stripEmptyLines") as boolean;
       if (stripEnabled && task.result) {
-        task.result = stripEmptyLines(task.result, true);
+        task.result = stripEmptyLines(
+          task.result,
+          true,
+          getPref("enableMathRendering") === true,
+        );
       }
 
       const resultRegex = getPref("resultRegex") as string;
@@ -348,6 +387,10 @@ export class TranslationServices {
           addon.hooks.onReaderTabPanelRefresh();
         });
       }
+      // Only explicit supported fallback providers may process the task.
+      task.candidateServices = task.candidateServices.filter(
+        isTranslationProviderId,
+      );
       // Try candidate services if current run fails
       if (task.status === "fail" && task.candidateServices.length > 0) {
         task.service = task.candidateServices.shift()!;

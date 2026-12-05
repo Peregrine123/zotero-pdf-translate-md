@@ -1,20 +1,12 @@
-import { getPref, getString, transformPromptWithContext } from "../../utils";
+import { getPref, getString, formatTranslationPrompt } from "../../utils";
 import { TranslateService } from "./base";
-import type { TranslateTask } from "../../utils/task";
 
 function transformContent(
   langFrom: string,
   langTo: string,
   sourceText: string,
-  data: Required<TranslateTask>,
 ) {
-  return transformPromptWithContext(
-    "claude.prompt",
-    langFrom,
-    langTo,
-    sourceText,
-    data,
-  );
+  return formatTranslationPrompt("claude.prompt", langFrom, langTo, sourceText);
 }
 
 // Removed duplicate implementation in favor of the main claude function
@@ -34,7 +26,7 @@ const translate = <TranslateService["translate"]>async function (data) {
     messages: [
       {
         role: "user",
-        content: transformContent(data.langfrom, data.langto, data.raw, data),
+        content: transformContent(data.langfrom, data.langto, data.raw),
       },
     ],
     temperature: temperature,
