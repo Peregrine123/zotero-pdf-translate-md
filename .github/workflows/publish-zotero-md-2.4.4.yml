@@ -1,0 +1,80 @@
+name: Publish Zotero PDF Translate MD v2.4.4
+
+on:
+  push:
+    branches: ["publish/v2.4.4"]
+    paths: [".github/workflows/publish-zotero-md-2.4.4.yml"]
+
+permissions: {}
+
+concurrency:
+  group: zotero-md-v2.4.4
+  cancel-in-progress: false
+
+env:
+  RELEASE_COMMIT: 5c42bf5edd3fe152476b6fef38e114c9c597b4e8
+
+jobs:
+  build:
+    if: github.repository == 'Peregrine123/zotero-pdf-translate-md'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_COMMIT }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Test and build
+        run: |
+          set -euo pipefail
+          npm ci
+          npm test
+          npm run build
+          unzip -tq build/zotero-pdf-translate-md.xpi
+          unzip -p build/zotero-pdf-translate-md.xpi manifest.json |
+            jq -e '.name == "Zotero PDF Translate MD" and .version == "2.4.4" and .applications.zotero.id == "zoteropdftranslate@euclpts.com"'
+          jq -e '.addons["zoteropdftranslate@euclpts.com"].updates[0].update_link == "https://github.com/Peregrine123/zotero-pdf-translate-md/releases/download/v2.4.4/zotero-pdf-translate-md.xpi"' build/update.json
+          digest=$(sha512sum build/zotero-pdf-translate-md.xpi | cut -d' ' -f1)
+          test "$(jq -r '.addons["zoteropdftranslate@euclpts.com"].updates[0].update_hash' build/update.json)" = "sha512:$digest"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zotero-md-v2.4.4
+          path: |
+            build/zotero-pdf-translate-md.xpi
+            build/update.json
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: zotero-md-v2.4.4
+          path: artifacts
+      - name: Publish stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          ## Zotero PDF Translate MD v2.4.4
+
+          - 显示名改为 **Zotero PDF Translate MD**，与上游区分。插件 ID 不变，可以覆盖升级。
+          - DeepSeek 官方和自定义 Provider 均可在设置页测试连接。测试使用当前流式设置，不发送论文内容。
+          - 修复带论文上下文时，模型漏掉译文边界导致的报错。仍只显示通过边界校验的译文。
+          - 修复未设置的温度被发成 `null` 的问题，并兼容流式请求收到完整 JSON 回复。
+
+          下载 `zotero-pdf-translate-md.xpi`，在 Zotero 插件管理器中选择「从文件安装插件」。
+          NOTES
+          gh release create v2.4.4 artifacts/zotero-pdf-translate-md.xpi artifacts/update.json \
+            --repo "$GITHUB_REPOSITORY" --target "$RELEASE_COMMIT" \
+            --title "Zotero PDF Translate MD v2.4.4" --notes-file notes.md --latest
