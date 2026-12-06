@@ -26,7 +26,7 @@
   <text x="68" y="291" fill="#b5aacd" font-family="monospace" font-size="14" letter-spacing=".7">PDF SELECTION  /  MARKDOWN  /  LATEX</text>
   <g stroke="url(#stroke)" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
     <path d="M848 94H812V272H848M1050 94H1086V272H1050"/>
-    <path d="M882 186H1018" stroke-width="4"/>
+    <path d="M882 186H1018" stroke="#bcaeff" stroke-width="4"/>
     <path d="M886 224h10l10 17 15-35h91" stroke-width="4"/>
   </g>
   <text x="949" y="160" text-anchor="middle" font-family="serif" font-size="49" font-style="italic" fill="#f4edff">QK<tspan dy="-21" font-size="24">T</tspan></text>
