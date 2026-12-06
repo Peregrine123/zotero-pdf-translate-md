@@ -1,9 +1,9 @@
 {
   "name": "zotero-pdf-translate",
-  "version": "2.4.2",
+  "version": "2.4.4",
   "description": "Translate in Zotero using DeepSeek Official or one custom LLM provider.",
   "config": {
-    "addonName": "Translate for Zotero",
+    "addonName": "Zotero PDF Translate MD",
     "addonID": "zoteropdftranslate@euclpts.com",
     "addonRef": "zoteropdftranslate",
     "prefsPrefix": "extensions.zotero.ZoteroPDFTranslate",

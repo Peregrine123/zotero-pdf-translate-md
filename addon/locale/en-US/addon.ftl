@@ -173,3 +173,7 @@ pref-preview-sample-body = Here, \(u(p)\) denotes utility and \(t\) denotes the 
 status-provider-model-required = Enter a model ID in Translation Settings.
 status-provider-endpoint-required = Enter a valid custom endpoint in Translation Settings.
 status-paper-context-boundary = The model did not separate the translation from paper context. Retry or turn off paper context.
+status-llm-stream-response = No complete translation was returned in streaming mode. Turn off Stream Translations and retry the same selection.
+status-llm-response = No complete translation was returned. Try a shorter selection or check the provider’s model and output limits.
+status-llm-http = The provider rejected the translation request (HTTP { $code }). Check the active provider and model in Configure API.
+status-llm-network = The translation endpoint could not be reached. Check the address and your network.

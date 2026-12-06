@@ -2,8 +2,10 @@ import { config, homepage } from "../../package.json";
 import { LANG_CODE } from "../utils/config";
 import { copyTranslationSource } from "../utils/copySource";
 import { getString } from "../utils/locale";
+import { readLlmRequestPrefs } from "../utils/llmRequest";
 import { renderMarkdownWithMath } from "../utils/markdownRenderer";
 import { getPref, setPref } from "../utils/prefs";
+import { testProviderConnection } from "../utils/providerConnection";
 import {
   deepSeekEndpoint,
   deepSeekModels,
@@ -73,9 +75,29 @@ export function registerPrefsScripts(pane: Element) {
   const officialModel = $<HTMLSelectElement>("deepSeekModel");
   const key = $<HTMLInputElement>("quickKey");
   const status = $("quickStatus");
+  const testButton = $<HTMLButtonElement>("quickTest");
   const keyInfo = $("apiKeyInfo");
   const notice = $("saveNotice");
   const stream = $<HTMLInputElement>("providerStream");
+  let probeRevision = 0;
+  let cancelProbe: (() => void) | undefined;
+
+  function setApiStatus(message: string, state = "") {
+    setMessage(status, message);
+    status.setAttribute("data-state", state);
+  }
+
+  function invalidateProbe() {
+    probeRevision++;
+    cancelProbe?.();
+    cancelProbe = undefined;
+    testButton.disabled = false;
+  }
+
+  function resetProbe() {
+    invalidateProbe();
+    setApiStatus("pref-api-local-only");
+  }
 
   const pickOfficialModel = (model: string) =>
     deepSeekModels.find((item) => item === model) ?? deepSeekModels[0];
@@ -133,7 +155,7 @@ export function registerPrefsScripts(pane: Element) {
         keyInfo,
         official ? "pref-redesign-keep-key" : "pref-api-key-saved",
       );
-    setMessage(status, "pref-api-local-only");
+    resetProbe();
   }
 
   $("openApi").addEventListener("click", () => {
@@ -148,18 +170,23 @@ export function registerPrefsScripts(pane: Element) {
     $(id).addEventListener("click", () => dialog.close());
   }
   dialog.addEventListener("close", () => {
+    resetProbe();
     key.value = "";
     $("openApi").focus();
   });
   provider.addEventListener("change", loadFields);
 
-  $("apiForm").addEventListener("submit", (event) => {
-    event.preventDefault();
+  for (const input of [endpoint, customModel, key]) {
+    input.addEventListener("input", resetProbe);
+  }
+  officialModel.addEventListener("change", resetProbe);
+
+  function readApiForm() {
     const service = provider.value;
     const prefix = quickApiPrefix(service);
     if (!dialog.open || !prefix) return;
-
     const official = service === "deepseek";
+    const storedKey = getServiceSecret(service);
     const result = prepareQuickApiConfig({
       endpoint: official ? deepSeekEndpoint : endpoint.value,
       previousEndpoint: official
@@ -169,11 +196,11 @@ export function registerPrefsScripts(pane: Element) {
         ? pickOfficialModel(officialModel.value)
         : customModel.value,
       secret: key.value,
-      hasStoredSecret: Boolean(getServiceSecret(service)),
+      hasStoredSecret: Boolean(storedKey),
       requiresSecret: official,
     });
     if ("error" in result) {
-      setMessage(status, `pref-api-error-${result.error}`);
+      setApiStatus(`pref-api-error-${result.error}`, "error");
       (result.error === "endpoint"
         ? endpoint
         : result.error === "model"
@@ -182,6 +209,67 @@ export function registerPrefsScripts(pane: Element) {
       ).focus();
       return;
     }
+    return { service, prefix, official, result, storedKey };
+  }
+
+  testButton.addEventListener("click", async () => {
+    if (testButton.disabled) return;
+    const settings = readApiForm();
+    if (!settings) return;
+
+    const revision = ++probeRevision;
+    testButton.disabled = true;
+    setApiStatus("pref-api-test-running");
+    const requestPrefs = readLlmRequestPrefs(settings.prefix);
+    const officialTemperature = requestPrefs.temperature;
+    const outcome = await testProviderConnection(
+      {
+        ...settings.result,
+        ...requestPrefs,
+        temperature: settings.official
+          ? officialTemperature !== undefined &&
+            officialTemperature >= 0 &&
+            officialTemperature <= 2
+            ? officialTemperature
+            : 1
+          : requestPrefs.temperature,
+        secret: settings.result.secret ?? settings.storedKey,
+        official: settings.official,
+      },
+      (method, url, options) =>
+        Zotero.HTTP.request(method, url, {
+          ...options,
+          cancellerReceiver: (cancel: () => void) => {
+            if (revision === probeRevision) cancelProbe = cancel;
+            else cancel();
+          },
+        }),
+      (error) => {
+        const { TimeoutException } = Zotero.HTTP as typeof Zotero.HTTP & {
+          TimeoutException?: new (...args: never[]) => Error;
+        };
+        return (
+          TimeoutException !== undefined && error instanceof TimeoutException
+        );
+      },
+    );
+    if (!dialog.open || revision !== probeRevision || !pane.isConnected) return;
+
+    cancelProbe = undefined;
+    testButton.disabled = false;
+    setApiStatus(
+      `pref-api-test-${outcome}`,
+      outcome === "success" ? "success" : outcome === "limited" ? "" : "error",
+    );
+  });
+
+  $("apiForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    // Saving is independent from testing and never sends a request.
+    invalidateProbe();
+    const settings = readApiForm();
+    if (!settings) return;
+    const { service, prefix, official, result } = settings;
 
     if (!official) setPref(`${prefix}.endPoint`, result.endpoint);
     setPref(`${prefix}.model`, result.model);

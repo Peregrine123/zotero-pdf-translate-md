@@ -173,3 +173,7 @@ pref-preview-sample-body = 其中，\(u(p)\) 表示效用，\(t\) 表示研究�
 status-provider-model-required = 请在翻译设置里填写模型 ID。
 status-provider-endpoint-required = 请在翻译设置里填写有效的自定义接口地址。
 status-paper-context-boundary = 模型未明确区分正文与论文上下文，已隐藏该结果。请重试或关闭「附带论文上下文」。
+status-llm-stream-response = 流式请求没有返回完整译文。请关闭「流式翻译」，再重试同一段。
+status-llm-response = 模型没有返回完整译文。请缩短划词范围，或检查模型及输出长度限制。
+status-llm-http = 服务商拒绝了翻译请求（HTTP { $code }）。请在「配置 API」检查当前服务商和模型。
+status-llm-network = 无法连接到翻译接口。请检查地址和网络。

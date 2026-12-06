@@ -225,3 +225,20 @@ export function createGptStreamCollector(useResponsesApi: boolean) {
     },
   };
 }
+
+// Some compatible gateways return one ordinary JSON object despite stream:true.
+// Only accept a complete standalone JSON response, never part of an SSE stream.
+export function completeLlmResponse(
+  raw: string,
+  useResponsesApi: boolean,
+  collector: ReturnType<typeof createGptStreamCollector> | null,
+): string {
+  if (!collector) return parseGptNonStreamResult(raw, useResponsesApi);
+  try {
+    JSON.parse(raw);
+  } catch {
+    return collector.finish(raw);
+  }
+  // A single JSON delta or bare done event will still be rejected by this parser.
+  return parseGptNonStreamResult(raw, useResponsesApi);
+}

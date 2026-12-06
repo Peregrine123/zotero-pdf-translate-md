@@ -389,9 +389,27 @@
 }
 .zpdf-shell .zpdf-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   justify-content: end;
   margin-block-start: 10px;
+}
+.zpdf-shell .zpdf-test-connection {
+  margin-inline-end: auto;
+}
+.zpdf-shell .zpdf-api-foot [data-state="success"] {
+  color: #08744c;
+}
+.zpdf-shell .zpdf-api-foot [data-state="error"] {
+  color: #a82943;
+}
+@media (prefers-color-scheme: dark) {
+  .zpdf-shell .zpdf-api-foot [data-state="success"] {
+    color: #8cddbb;
+  }
+  .zpdf-shell .zpdf-api-foot [data-state="error"] {
+    color: #ffa4b4;
+  }
 }
 @media (max-width: 820px) {
   .zpdf-shell .zpdf-columns {

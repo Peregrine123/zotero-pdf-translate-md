@@ -1,4 +1,5 @@
 import { getPref } from "../../utils/prefs";
+import { buildLlmRequest, readLlmRequestPrefs } from "../../utils/llmRequest";
 import { getString } from "../../utils/locale";
 import {
   extractTranslationBody,
@@ -14,45 +15,15 @@ import {
 import type { TranslateService } from "./base";
 import {
   createGptStreamCollector,
-  parseGptNonStreamResult,
+  completeLlmResponse,
 } from "./gptStreamParser";
 
 type ID = "chatgpt" | "customgpt1" | "customgpt2" | "customgpt3" | "azuregpt";
 
-function getCustomParams(prefix: string): Record<string, any> {
-  const storedCustomParams =
-    (getPref(`${prefix}.customParams`) as string) || "{}";
-  try {
-    const customParams = JSON.parse(storedCustomParams);
-    // Filter out parameters that are already defined (for both Chat Completions and Responses API)
-    const standardParams = [
-      "model",
-      "messages",
-      "input",
-      "temperature",
-      "stream",
-    ];
-    return Object.fromEntries(
-      Object.entries(customParams).filter(
-        ([key]) => !standardParams.includes(key),
-      ),
-    );
-  } catch (e) {
-    return {};
-  }
-}
-
-/**
- * Detect if the endpoint URL is for OpenAI Responses API
- */
-function isResponsesApiEndpoint(url: string): boolean {
-  return url.endsWith("/responses") || url.includes("/responses?");
-}
-
 const gptTranslate = async function (
   apiURL: string,
   model: string,
-  temperature: number,
+  temperature: number | undefined,
   prefix: string,
   data: Parameters<TranslateService["translate"]>[0],
   stream?: boolean,
@@ -72,13 +43,21 @@ const gptTranslate = async function (
         Zotero.Utilities.randomString(10),
       )
     : null;
-  const messages = [
-    ...(frame ? [{ role: "system", content: frame.instructions }] : []),
-    { role: "user", content: frame?.input ?? prompt },
-  ];
-
   const streamMode = stream ?? true;
-  const useResponsesApi = isResponsesApiEndpoint(apiURL);
+  const request = buildLlmRequest({
+    endpoint: apiURL,
+    model,
+    secret: data.secret,
+    official: isDeepSeek,
+    prompt,
+    frame,
+    stream: streamMode,
+    temperature,
+    customParams: isDeepSeek
+      ? undefined
+      : readLlmRequestPrefs(prefix).customParams,
+  });
+  const useResponsesApi = request.responsesApi;
 
   const refreshHandler = addon.api.getTemporaryRefreshHandler({ task: data });
 
@@ -99,35 +78,12 @@ const gptTranslate = async function (
     }
   }
 
-  // Build request body based on API type
-  const requestBody = useResponsesApi
-    ? {
-        model: model,
-        input: frame ? messages : prompt,
-        temperature: temperature,
-        stream: streamMode,
-        ...getCustomParams(prefix),
-      }
-    : {
-        model: model,
-        messages,
-        temperature: temperature,
-        stream: streamMode,
-        ...(isDeepSeek
-          ? { thinking: { type: "disabled" } }
-          : getCustomParams(prefix)),
-      };
-
   const xhr = await Zotero.HTTP.request("POST", apiURL, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(data.secret && {
-        Authorization: `Bearer ${data.secret}`,
-        ...(!isDeepSeek && { "api-key": data.secret }),
-      }),
-    },
-    body: JSON.stringify(requestBody),
+    headers: request.headers,
+    body: JSON.stringify(request.body),
     followRedirects: false,
+    successCodes: false,
+    errorDelayMax: 0,
     logBodyLength: 0,
     responseType: "text",
     ...(collector && {
@@ -141,11 +97,23 @@ const gptTranslate = async function (
     }),
   });
   if (xhr?.status !== 200) {
-    throw new Error(`Request error: ${xhr?.status}`);
+    if (!xhr?.status) throw new Error(getString("status-llm-network"));
+    throw new Error(
+      getString("status-llm-http", {
+        args: { code: String(xhr.status) },
+      }),
+    );
   }
-  const output = collector
-    ? collector.finish(xhr.responseText)
-    : parseGptNonStreamResult(xhr.responseText, useResponsesApi);
+  let output: string;
+  try {
+    output = completeLlmResponse(xhr.responseText, useResponsesApi, collector);
+  } catch {
+    throw new Error(
+      getString(
+        streamMode ? "status-llm-stream-response" : "status-llm-response",
+      ),
+    );
+  }
   if (!frame) {
     publishResult(output);
     return;
@@ -254,10 +222,7 @@ function createGPTService(id: ID): TranslateService {
           } catch {
             throw new Error(getString("status-provider-endpoint-required"));
           }
-          const temperature = parseFloat(
-            getPref(`${prefPrefix}.temperature`) as string,
-          );
-          const stream = getPref(`${prefPrefix}.stream`) as boolean;
+          const { temperature, stream } = readLlmRequestPrefs(prefPrefix);
 
           return await gptTranslate(
             apiURL,

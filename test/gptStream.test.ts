@@ -133,3 +133,21 @@ test("createGptStreamCollector: Responses needs a terminal event; legacy streams
     "complete",
   );
 });
+
+test("a streaming request accepts a single complete JSON reply but not a truncated stream", async () => {
+  const { completeLlmResponse } =
+    await import("../src/modules/services/gptStreamParser");
+  const raw = JSON.stringify({
+    choices: [{ message: { content: "译文" }, finish_reason: "stop" }],
+  });
+  assert.equal(
+    completeLlmResponse(raw, false, createGptStreamCollector(false)),
+    "译文",
+  );
+  const bad =
+    'data: {"choices":[{"delta":{"content":"partial"}}]}\n\ndata: {"choices":[{"delta":{},"finish_reason":"length"}]}\n\n';
+  assert.throws(
+    () => completeLlmResponse(bad, false, createGptStreamCollector(false)),
+    /did not complete/,
+  );
+});

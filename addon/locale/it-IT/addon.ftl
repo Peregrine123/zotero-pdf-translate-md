@@ -173,3 +173,7 @@ pref-preview-sample-body = Qui \(u(p)\) indica l’utilità e \(t\) il passo di 
 status-provider-model-required = Inserisci l’ID del modello nelle impostazioni di traduzione.
 status-provider-endpoint-required = Inserisci un indirizzo API valido nelle impostazioni di traduzione.
 status-paper-context-boundary = Il modello non ha separato la traduzione dal contesto. Riprova o disattiva il contesto dell’articolo.
+status-llm-stream-response = La risposta in streaming non contiene una traduzione completa. Disattiva “Traduzioni in streaming” e riprova con la stessa selezione.
+status-llm-response = Il modello non ha restituito una traduzione completa. Prova una selezione più breve o controlla il modello e i limiti di output.
+status-llm-http = Il fornitore ha rifiutato la richiesta di traduzione (HTTP { $code }). Controlla il fornitore e il modello in Configura API.
+status-llm-network = Impossibile raggiungere l’endpoint di traduzione. Controlla l’indirizzo e la rete.

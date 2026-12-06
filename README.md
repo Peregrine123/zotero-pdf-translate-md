@@ -1,10 +1,13 @@
-# ![Translate for Zotero](addon/chrome/content/icons/favicon.png)Translate for Zotero
+# ![Zotero PDF Translate MD](addon/chrome/content/icons/favicon.png) Zotero PDF Translate MD
 
 [![zotero target version](https://img.shields.io/badge/Zotero-7%E2%80%9310-green?style=flat-square&logo=zotero&logoColor=CC2936)](https://www.zotero.org)
 [![Using Zotero Plugin Template](https://img.shields.io/badge/Using-Zotero%20Plugin%20Template-blue?style=flat-square&logo=github)](https://github.com/windingwind/zotero-plugin-template)
 
-_Translate for Zotero_, a.k.a. _Zotero PDF Translate_, is a [Zotero](https://www.zotero.org/) plugin.  
-Translate PDF, EPub, webpage, metadata, annotations, notes to the target language. Uses DeepSeek Official or one custom LLM provider.
+Zotero PDF Translate MD is a [Zotero](https://www.zotero.org/) plugin based on
+[windingwind’s Zotero PDF Translate](https://github.com/windingwind/zotero-pdf-translate).
+This fork adds Markdown and LaTeX rendering and supports DeepSeek Official or one
+custom LLM provider. It retains the original add-on ID so this fork can be
+upgraded in place; Zotero cannot install both variants side by side.
 
 [中文文档](https://zotero.yuque.com/books/share/4443494c-c698-4e08-9d1e-ed253390346d)
 
@@ -14,10 +17,10 @@ Translate PDF, EPub, webpage, metadata, annotations, notes to the target languag
 
 ## Install
 
-- Download this fork's `translate-md-enhance.xpi` from its
+- Download this fork's `zotero-pdf-translate-md.xpi` from its
   [GitHub Releases](https://github.com/Peregrine123/zotero-pdf-translate-md/releases).
   If there is no suitable release, build this checkout with `npm ci` and
-  `npm run build`, then use `build/translate-md-enhance.xpi` if the build succeeds.
+  `npm run build`, then use `build/zotero-pdf-translate-md.xpi` if the build succeeds.
   The upstream release does not include this fork's changes.
 
   _Note_ If you're using Firefox as your browser, right-click the `.xpi` and select "Save As.."
@@ -81,7 +84,9 @@ Press shortcut `Ctrl+T` after you selected some text. If you are in the collecti
 Open **Tools → Translation Settings**. Quick Settings shows the active model,
 language, automatic selection translation, and a sample Markdown/LaTeX preview.
 **Configure API** opens the connection drawer. The preview and saving configuration
-do not make an API request.
+do not make an API request. **Test connection** sends one short request using
+the selected model and streaming setting. It does not send paper content or
+change the saved settings.
 
 - **DeepSeek Official:** uses `https://api.deepseek.com/chat/completions`. Supply your
   own DeepSeek API key and select `deepseek-flash` (default) or `deepseek-v4-pro`.
@@ -106,8 +111,8 @@ This plugin is built based on the [Zotero Plugin Template](https://github.com/wi
 To startup, run
 
 ```bash
-git clone https://github.com/windingwind/zotero-pdf-translate.git
-cd zotero-pdf-translate
+git clone https://github.com/Peregrine123/zotero-pdf-translate-md.git
+cd zotero-pdf-translate-md
 npm install
 npm run build
 ```
