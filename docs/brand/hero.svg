@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="366" viewBox="0 0 1200 366" role="img" aria-labelledby="title desc">
+  <title id="title">TeXAlong for Zotero</title>
+  <desc id="desc">Translate papers. Render LaTeX where you read.</desc>
+  <defs>
+    <linearGradient id="back" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#11162d"/>
+      <stop offset="1" stop-color="#211940"/>
+    </linearGradient>
+    <linearGradient id="stroke" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#d2c5ff"/>
+      <stop offset="1" stop-color="#a998ff"/>
+    </linearGradient>
+    <pattern id="grid" width="27" height="27" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#aa9edc" opacity=".19"/>
+    </pattern>
+  </defs>
+  <rect x="1" y="1" width="1198" height="364" rx="33" fill="url(#back)" stroke="#3b345a" stroke-width="2"/>
+  <path d="M705 2H1166Q1198 2 1198 34V332Q1198 364 1166 364H705Z" fill="url(#grid)"/>
+  <path d="M678 45V321" stroke="#a59adb" opacity=".23"/>
+  <rect x="65" y="62" width="109" height="30" rx="15" fill="#292449" stroke="#65588c"/>
+  <text x="120" y="81" fill="#ded3ff" text-anchor="middle" font-family="monospace" font-size="13" letter-spacing="1">FOR ZOTERO</text>
+  <g font-family="'DejaVu Sans', sans-serif">
+    <text x="63" y="183" font-size="65" font-weight="700" letter-spacing="-3.2" fill="#f8f5ff"><tspan fill="#c2afff">TeX</tspan>Along</text>
+    <text x="67" y="236" font-size="24" fill="#e5def7">Translate papers. Render LaTeX as you read.</text>
+  </g>
+  <text x="68" y="291" fill="#b5aacd" font-family="monospace" font-size="14" letter-spacing=".7">PDF SELECTION  /  MARKDOWN  /  LATEX</text>
+  <g stroke="url(#stroke)" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M848 94H812V272H848M1050 94H1086V272H1050"/>
+    <path d="M882 186H1018" stroke-width="4"/>
+    <path d="M886 224h10l10 17 15-35h91" stroke-width="4"/>
+  </g>
+  <text x="949" y="160" text-anchor="middle" font-family="serif" font-size="49" font-style="italic" fill="#f4edff">QK<tspan dy="-21" font-size="24">T</tspan></text>
+  <text x="969" y="239" text-anchor="middle" font-family="serif" font-size="40" font-style="italic" fill="#f4edff">d<tspan dy="11" font-size="20">k</tspan></text>
+  <circle cx="1136" cy="72" r="5" fill="#c2afff"/>
+</svg>
